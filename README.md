@@ -5,14 +5,14 @@ Este repositorio contiene el código fuente y los recursos para el proyecto seme
 ## Descripción del Proyecto
 
 El sistema utiliza la arquitectura **ResNet50V2** pre-entrenada en ImageNet para extraer características visuales complejas y clasificar imágenes en los siguientes movimientos artísticos:
-* Cubismo
-* Expresionismo
-* Impresionismo
-* Realismo
-* Pop_art
-* Ukiyo-e
+* Expresionismo Abstracto (`Abstract_Expressionism`)
+* Cubismo (`Cubism`)
+* Impresionismo (`Impressionism`)
+* Arte Pop (`Pop_Art`)
+* Realismo (`Realism`)
+* Ukiyo-e (`Ukiyo_e`)
 
-El proyecto implementa un flujo completo de Deep Learning, incluyendo preprocesamiento, *data augmentation*, entrenamiento con validación cruzada e inferencia.
+El proyecto implementa un flujo completo de Deep Learning, incluyendo limpieza de datos, *data augmentation*, partición Train/Validation (80/20), balanceo mediante pesos de clase (`class_weight`), ajuste fino (*Fine-Tuning*) e inferencia.
 
 ## Instalación y Ejecución (Método Docker)
 
@@ -58,36 +58,38 @@ Este proyecto está encapsulado con Docker para garantizar su ejecución en cual
 ## Estructura del Repositorio
 
 ### Archivos Principales (Solución Final)
-* **`01proyecto_trata_datos.ipynb`**: Script de limpieza inicial del dataset WikiArt, selección de clases y balanceo de datos.
-* **`02data_generators.ipynb`**: Configuración de los generadores de datos, partición estratificada (Train/Val/Test) y configuración de *Data Augmentation*.
-* **`06Proyecto_Final_Ordenado.ipynb`**: **SCRIPT PRINCIPAL (FINAL)**. Contiene la implementación limpia y modular (patrón *Factory*) que compara arquitecturas y entrena el modelo ganador (ResNet50V2).
-* **`07Script_inferencia.ipynb`**: Interfaz de uso para cargar el modelo entrenado y predecir el estilo de nuevas imágenes.
+* **`tratamiento1.py`**: Script auxiliar para extraer y copiar desde WikiArt las 6 clases seleccionadas hacia `Dataset/dataset_proyecto_final/`.
+* **`01proyecto_trata_datos.ipynb`**: Definición de limpieza de imágenes corruptas y configuración inicial de generadores (80/20).
+* **`02data_generators.ipynb`**: Configuración de los generadores de datos (Train/Validation 80/20), visualización de muestras y mapeo de clases.
+* **`06Proyecto_Final_Ordenado.ipynb`**: **SCRIPT PRINCIPAL (FINAL)**. Compara `MobileNetV2`, `VGG16` y `ResNet50V2`, aplica *Fine-Tuning* al modelo ganador (`ResNet50V2`, alcanzando **72.15%** de precisión en validación) y lo contrasta con modelos híbridos (`SVM` y `RandomForest`).
+* **`07Script_inferencia.ipynb`**: Carga el modelo entrenado (`temp_resnet50_finetuned.keras`) y define `predecir_estilo()` y `predecir_carpeta()` para clasificar imágenes individuales o lotes completos.
 
 ### Archivos de Experimentación e Investigación (Historial)
-* **`03entrenamiento_modelo.ipynb`**: **Línea Base (Baseline)**. Implementación de una CNN personalizada (Custom CNN) entrenada desde cero. Sirvió para demostrar la dificultad de entrenar sin *Transfer Learning*.
-* **`04Proyecto_Final.ipynb`**: **Iteración 1 (VGG19)**. Primera implementación exitosa utilizando *Transfer Learning* con la arquitectura VGG19.
-* **`05Proyecto_Final_investigativo.ipynb`**: **Iteración 2 (ResNet50)**. Fase de investigación profunda con ResNet50. Los resultados superiores obtenidos aquí motivaron la refactorización del código hacia la versión final (`06`).
+* **`03entrenamiento_modelo.ipynb`**: **Iteración inicial con Transfer Learning**. Entrenamiento de la cabeza clasificadora sobre `ResNet50V2` congelada con `class_weight` (~70% de precisión en validación).
+* **`04Proyecto_Final.ipynb`**: **Iteración con Fine-Tuning y Regularización**. Entrenamiento en dos etapas sobre `ResNet50V2` con `Dropout`, regularización `L2` y prueba exploratoria con `RandomForest`.
+* **`05Proyecto_Final_investigativo.ipynb`**: **Prototipo multi-arquitectura**. Experimento comparativo con `MobileNetV2`, `VGG16`, `ResNet50V2` y clasificadores híbridos que sirvió de base para la versión ordenada (`06`).
 
-### Otros Archivos
-* **`imagenes_prueba/`**: Imágenes de ejemplo para validación.
-* **`Dockerfile`**: Configuración para la creación del contenedor.
-* **`requirements.txt`**: Dependencias del proyecto.
+### Otros Archivos y Variables de Entorno
+* **`Dataset/dataset_proyecto_final/`**: 23 imágenes de muestra organizadas en las 6 subcarpetas de estilo para validar el flujo e inferencia sin descargar el dataset completo.
+* **`Dockerfile`**: Imagen fijada en `tensorflow/tensorflow:2.15.0-jupyter` (TensorFlow 2.15 / Keras 2) para asegurar compatibilidad con `ImageDataGenerator` y `.keras`.
+* **`requirements.txt`**: Dependencias del proyecto con versiones acotadas (incluyendo `opencv-python-headless`).
+* **Variables de entorno opcionales:** `DATASET_DIR`, `INFERENCE_DIR`, `MODEL_PATH` y `WIKIART_DIR` (por defecto usan rutas relativas al repositorio).
 
 ## Cómo probar el modelo (Inferencia)
 
 1. Abre el entorno Jupyter a través del enlace generado por Docker.
 2. Abre el archivo `07Script_inferencia.ipynb`.
-3. Ejecuta las celdas de carga de librerías y del modelo.
-4. Utiliza la función de predicción con una imagen de la carpeta de pruebas:
+3. Ejecuta las celdas de carga de librerías, configuración y carga del modelo.
+4. Utiliza `predecir_estilo()` con una imagen individual o `predecir_carpeta()` para analizar todas las muestras:
    ```python
    # Ejemplo de uso dentro del notebook
-   predecir_estilo('./imagenes_prueba/ejemplo_cubismo.jpg')
+   predecir_estilo('./Dataset/dataset_proyecto_final/Cubism/fernand-leger_chimneys-on-rooftops-1911.jpg')
    ```
 
 ## Tecnologías Utilizadas
-* **Lenguaje:** Python 3.10
-* **Framework Deep Learning:** TensorFlow / Keras
-* **Arquitectura Base:** ResNet50V2 (Transfer Learning)
+* **Lenguaje:** Python 3 (entorno Docker con imagen `tensorflow/tensorflow:2.15.0-jupyter`)
+* **Framework Deep Learning:** TensorFlow 2.15 / Keras 2
+* **Arquitectura Base:** ResNet50V2 (Transfer Learning + Fine-Tuning)
 * **Contenerización:** Docker
 
 ## Autor

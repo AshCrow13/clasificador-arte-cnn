@@ -1,14 +1,13 @@
 import os
 import shutil
-from tqdm import tqdm  # Si no tienes tqdm: pip install tqdm
 
 # --- CONFIGURACIÓN ---
-# 1. Ruta donde están las 27 carpetas (La misma que usaste para ver la lista)
-# Ejemplo: "C:/Users/oicas/Desktop/Datasets/wikiart"
-ORIGEN = r'C:\Users\oicas\OneDrive\Desktop\Intro a las App de Algoritmos de ML y DL\Proyecto\Dataset\WikiArt' 
+# 1. Ruta donde están las 27 carpetas de WikiArt (configurable vía variable de entorno WIKIART_DIR)
+# Ejemplo: "Dataset/WikiArt" o "C:/Users/oicas/Desktop/Datasets/wikiart"
+ORIGEN = os.environ.get("WIKIART_DIR", os.path.join("Dataset", "WikiArt"))
 
-# 2. Ruta donde se creará tu dataset limpio
-DESTINO = r'C:\Users\oicas\OneDrive\Desktop\Intro a las App de Algoritmos de ML y DL\Proyecto\Dataset\dataset_proyecto_final'
+# 2. Ruta donde se creará tu dataset limpio (configurable vía variable de entorno DATASET_DIR)
+DESTINO = os.environ.get("DATASET_DIR", os.path.join("Dataset", "dataset_proyecto_final"))
 
 # 3. Lista validada de estilos (Extraída de tu output)
 ESTILOS_A_USAR = [
@@ -57,4 +56,4 @@ if __name__ == "__main__":
     if os.path.exists(ORIGEN):
         crear_dataset_filtrado()
     else:
-        print("La ruta de ORIGEN no es válida. Por favor edita la variable ORIGEN en el código.")
+        print(f"La ruta de ORIGEN ('{ORIGEN}') no es válida. Define la variable de entorno WIKIART_DIR o edita ORIGEN.")

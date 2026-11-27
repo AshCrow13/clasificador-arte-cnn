@@ -1,4 +1,4 @@
-FROM tensorflow/tensorflow:latest-jupyter
+FROM tensorflow/tensorflow:2.15.0-jupyter
 WORKDIR /tf/proyecto
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
