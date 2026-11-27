@@ -10,6 +10,7 @@ from src.data import extract_artist_from_filename
 from src.models import is_hdf5_file, load_model_metadata, save_model_metadata
 
 HAS_NUMPY = importlib.util.find_spec("numpy") is not None
+HAS_CV2 = importlib.util.find_spec("cv2") is not None
 HAS_PANDAS = importlib.util.find_spec("pandas") is not None
 HAS_SKLEARN = importlib.util.find_spec("sklearn") is not None
 
@@ -120,6 +121,21 @@ class TestPreprocessingAndPredictor(unittest.TestCase):
         self.assertEqual(dummy.last_shape, (1, 224, 224, 3))
         self.assertEqual(result["style"], "Cubism")
         self.assertAlmostEqual(result["confidence"], 70.0, places=4)
+
+    @unittest.skipUnless(HAS_CV2, "Requiere opencv-python")
+    def test_overlay_gradcam_handles_rgb_rgba_gray(self):
+        import numpy as np
+        from src.explain import overlay_gradcam
+
+        heatmap = np.linspace(0.0, 1.0, 49, dtype=np.float32).reshape(7, 7)
+        for img in (
+            np.zeros((32, 40, 3), dtype=np.uint8),
+            np.zeros((32, 40, 4), dtype=np.uint8),
+            np.zeros((32, 40), dtype=np.uint8),
+        ):
+            out = overlay_gradcam(img, heatmap, alpha=0.45)
+            self.assertEqual(out.shape, (32, 40, 3))
+            self.assertEqual(out.dtype, np.uint8)
 
 
 @unittest.skipUnless(HAS_PANDAS and HAS_SKLEARN, "Requiere pandas y scikit-learn")

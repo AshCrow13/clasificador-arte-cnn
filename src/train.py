@@ -1,5 +1,7 @@
 """Pipeline de entrenamiento y fine-tuning Nivel 3 preparado para ejecución en GPU."""
 
+from __future__ import annotations
+
 import argparse
 import json
 from pathlib import Path

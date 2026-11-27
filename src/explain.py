@@ -1,8 +1,11 @@
 """Explicabilidad visual mediante Grad-CAM sobre el backbone convolucional."""
 
-from typing import Optional, Tuple
+from __future__ import annotations
 
-import numpy as np
+from typing import TYPE_CHECKING, Optional, Tuple
+
+if TYPE_CHECKING:
+    import numpy as np
 
 
 def _find_last_conv_layer_name(functional_model) -> str:
@@ -14,12 +17,12 @@ def _find_last_conv_layer_name(functional_model) -> str:
     raise ValueError("No se encontró ninguna capa convolucional 4D para Grad-CAM.")
 
 
-def compute_gradcam_heatmap(
+def _compute_gradcam_with_preds(
     model,
     img_batch: np.ndarray,
     class_index: Optional[int] = None,
-) -> np.ndarray:
-    """Calcula el mapa de calor Grad-CAM normalizado en [0, 1] para un batch (1, H, W, 3)."""
+) -> Tuple[np.ndarray, np.ndarray]:
+    """Calcula mapa Grad-CAM normalizado en [0, 1] y predicciones en una sola pasada."""
     import tensorflow as tf
 
     img_tensor = tf.convert_to_tensor(img_batch, dtype=tf.float32)
@@ -37,9 +40,8 @@ def compute_gradcam_heatmap(
                 x = layer(x, training=False)
             preds = x
 
-            if class_index is None:
-                class_index = int(tf.argmax(preds[0]))
-            target_score = preds[:, class_index]
+            target_idx = int(tf.argmax(preds[0])) if class_index is None else int(class_index)
+            target_score = preds[:, target_idx]
 
         grads = tape.gradient(target_score, conv_outputs)
     else:
@@ -52,9 +54,8 @@ def compute_gradcam_heatmap(
         with tf.GradientTape() as tape:
             conv_outputs, preds = grad_model(img_tensor, training=False)
             tape.watch(conv_outputs)
-            if class_index is None:
-                class_index = int(tf.argmax(preds[0]))
-            target_score = preds[:, class_index]
+            target_idx = int(tf.argmax(preds[0])) if class_index is None else int(class_index)
+            target_score = preds[:, target_idx]
 
         grads = tape.gradient(target_score, conv_outputs)
 
@@ -67,7 +68,32 @@ def compute_gradcam_heatmap(
     heatmap = tf.maximum(heatmap, 0.0)
     max_val = tf.reduce_max(heatmap)
     heatmap = heatmap / (max_val + 1e-8)
-    return heatmap.numpy()
+    return heatmap.numpy(), preds[0].numpy()
+
+
+def compute_gradcam_heatmap(
+    model,
+    img_batch: np.ndarray,
+    class_index: Optional[int] = None,
+) -> np.ndarray:
+    """Calcula el mapa de calor Grad-CAM normalizado en [0, 1] para un batch (1, H, W, 3)."""
+    heatmap, _ = _compute_gradcam_with_preds(model, img_batch, class_index=class_index)
+    return heatmap
+
+
+def _ensure_rgb_uint8(img: np.ndarray) -> np.ndarray:
+    """Normaliza imágenes en escala de grises (2D) o RGBA (4 canales) a RGB uint8."""
+    import cv2
+    import numpy as np
+
+    arr = np.uint8(np.clip(img, 0, 255))
+    if arr.ndim == 2:
+        return cv2.cvtColor(arr, cv2.COLOR_GRAY2RGB)
+    if arr.ndim == 3 and arr.shape[2] == 1:
+        return cv2.cvtColor(arr, cv2.COLOR_GRAY2RGB)
+    if arr.ndim == 3 and arr.shape[2] == 4:
+        return cv2.cvtColor(arr, cv2.COLOR_RGBA2RGB)
+    return arr
 
 
 def overlay_gradcam(
@@ -75,18 +101,18 @@ def overlay_gradcam(
     heatmap: np.ndarray,
     alpha: float = 0.45,
 ) -> np.ndarray:
-    """Superpone un mapa de calor Grad-CAM sobre la imagen RGB original."""
+    """Superpone un mapa de calor Grad-CAM sobre la imagen original (RGB, RGBA o gris)."""
     import cv2
+    import numpy as np
 
-    height, width = img_rgb.shape[:2]
+    base_uint8 = _ensure_rgb_uint8(img_rgb)
+    height, width = base_uint8.shape[:2]
     heatmap_resized = cv2.resize(heatmap.astype(np.float32), (width, height))
     heatmap_uint8 = np.uint8(np.clip(heatmap_resized * 255.0, 0, 255))
     heatmap_bgr = cv2.applyColorMap(heatmap_uint8, cv2.COLORMAP_JET)
     heatmap_rgb = cv2.cvtColor(heatmap_bgr, cv2.COLOR_BGR2RGB)
 
-    base_uint8 = np.uint8(np.clip(img_rgb, 0, 255))
-    overlay = cv2.addWeighted(base_uint8, 1.0 - alpha, heatmap_rgb, alpha, 0)
-    return overlay
+    return cv2.addWeighted(base_uint8, 1.0 - alpha, heatmap_rgb, alpha, 0)
 
 
 def explain_image(
@@ -95,10 +121,11 @@ def explain_image(
     alpha: float = 0.45,
     class_index: Optional[int] = None,
 ) -> Tuple[dict, np.ndarray, np.ndarray]:
-    """Ejecuta predicción + Grad-CAM y retorna (predicción, heatmap_2d, overlay_rgb)."""
-    resized_rgb, img_batch = predictor.preprocess_rgb(img_rgb)
-    prediction = predictor.predict_array(resized_rgb)
-    target_idx = class_index if class_index is not None else prediction["class_index"]
-    heatmap = compute_gradcam_heatmap(predictor.model, img_batch, class_index=target_idx)
+    """Ejecuta predicción + Grad-CAM en una sola pasada y retorna (predicción, heatmap, overlay)."""
+    _, img_batch = predictor.preprocess_rgb(img_rgb)
+    heatmap, preds = _compute_gradcam_with_preds(
+        predictor.model, img_batch, class_index=class_index
+    )
+    prediction = predictor.format_prediction(preds)
     overlay_rgb = overlay_gradcam(img_rgb, heatmap, alpha=alpha)
     return prediction, heatmap, overlay_rgb

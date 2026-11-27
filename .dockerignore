@@ -9,8 +9,6 @@ venv/
 tests/
 Dataset/
 data/
-models/temp_mobilenet_base.keras
-models/temp_vgg16_base.keras
-models/temp_resnet50_base.keras
+models/*.keras
 .DS_Store
 Thumbs.db

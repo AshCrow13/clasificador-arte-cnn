@@ -1,5 +1,7 @@
 """Script auxiliar para filtrar las 6 clases objetivo desde el dataset completo WikiArt."""
 
+from __future__ import annotations
+
 import argparse
 import os
 import shutil

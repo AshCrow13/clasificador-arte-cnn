@@ -1,5 +1,7 @@
 """Inferencia individual, por lotes y CLI para clasificación de estilos artísticos."""
 
+from __future__ import annotations
+
 import argparse
 import json
 import os
@@ -63,21 +65,19 @@ class ArtStylePredictor:
         img_batch = np.expand_dims(processed, axis=0)
         return resized_rgb, img_batch
 
-    def predict_array(self, img_rgb: np.ndarray) -> Dict[str, Any]:
-        """Predice el estilo artístico a partir de un array RGB."""
-        _, img_batch = self.preprocess_rgb(img_rgb)
-        preds = np.asarray(self.model.predict(img_batch, verbose=0))[0]
-
-        top_idx = int(np.argmax(preds))
+    def format_prediction(self, preds: np.ndarray) -> Dict[str, Any]:
+        """Formatea un vector de probabilidades en el diccionario estándar de salida."""
+        preds_1d = np.asarray(preds, dtype=np.float32).reshape(-1)
+        top_idx = int(np.argmax(preds_1d))
         style = self.classes[top_idx]
-        confidence = float(preds[top_idx] * 100.0)
+        confidence = float(preds_1d[top_idx] * 100.0)
 
-        ordered_indices = np.argsort(preds)[::-1]
+        ordered_indices = np.argsort(preds_1d)[::-1]
         probabilities = {
-            self.classes[i]: float(preds[i] * 100.0) for i in ordered_indices
+            self.classes[i]: float(preds_1d[i] * 100.0) for i in ordered_indices
         }
         probabilities_es = {
-            CLASS_LABELS_ES.get(self.classes[i], self.classes[i]): float(preds[i] * 100.0)
+            CLASS_LABELS_ES.get(self.classes[i], self.classes[i]): float(preds_1d[i] * 100.0)
             for i in ordered_indices
         }
 
@@ -89,6 +89,12 @@ class ArtStylePredictor:
             "probabilities": probabilities,
             "probabilities_es": probabilities_es,
         }
+
+    def predict_array(self, img_rgb: np.ndarray) -> Dict[str, Any]:
+        """Predice el estilo artístico a partir de un array RGB."""
+        _, img_batch = self.preprocess_rgb(img_rgb)
+        preds = np.asarray(self.model.predict(img_batch, verbose=0))[0]
+        return self.format_prediction(preds)
 
     def predict_image(self, image_path: str | Path) -> Dict[str, Any]:
         """Carga una imagen desde disco en RGB y devuelve la predicción."""

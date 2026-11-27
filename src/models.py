@@ -1,5 +1,7 @@
 """Construcción, fine-tuning y carga compatible de modelos CNN."""
 
+from __future__ import annotations
+
 import json
 from pathlib import Path
 from typing import Any, Dict, Tuple
