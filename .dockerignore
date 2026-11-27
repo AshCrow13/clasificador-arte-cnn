@@ -1,0 +1,16 @@
+.git/
+.gitignore
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+.ipynb_checkpoints/
+tests/
+Dataset/
+data/
+models/temp_mobilenet_base.keras
+models/temp_vgg16_base.keras
+models/temp_resnet50_base.keras
+.DS_Store
+Thumbs.db

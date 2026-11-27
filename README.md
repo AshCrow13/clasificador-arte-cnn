@@ -1,97 +1,170 @@
-# Clasificador de Estilos Artísticos con Deep Learning
+# Clasificador de Estilos Artísticos con CNN & Grad-CAM
 
-Este repositorio contiene el código fuente y los recursos para el proyecto semestral de la asignatura **Introducción a Machine Learning y Deep Learning**. El objetivo del software es clasificar automáticamente obras de arte en 6 estilos distintos utilizando Redes Neuronales Convolucionales (CNN) y técnicas de *Transfer Learning*.
+![Python](https://img.shields.io/badge/Python-3.10%2B-blue)
+![TensorFlow](https://img.shields.io/badge/TensorFlow-2.15%20%2F%20Keras%202-FF6F00)
+![Gradio](https://img.shields.io/badge/Demo-Gradio-orange)
+![Docker](https://img.shields.io/badge/Docker-Ready-2496ED)
 
-## Descripción del Proyecto
+Sistema de clasificación automática de obras de arte en **6 movimientos artísticos** mediante Redes Neuronales Convolucionales (*Transfer Learning* + *Fine-Tuning* con **ResNet50V2**), explicabilidad visual con **Grad-CAM**, interfaz web interactiva en **Gradio** e inferencia desde línea de comandos.
 
-El sistema utiliza la arquitectura **ResNet50V2** pre-entrenada en ImageNet para extraer características visuales complejas y clasificar imágenes en los siguientes movimientos artísticos:
-* Expresionismo Abstracto (`Abstract_Expressionism`)
-* Cubismo (`Cubism`)
-* Impresionismo (`Impressionism`)
-* Arte Pop (`Pop_Art`)
-* Realismo (`Realism`)
-* Ukiyo-e (`Ukiyo_e`)
+---
 
-El proyecto implementa un flujo completo de Deep Learning, incluyendo limpieza de datos, *data augmentation*, partición Train/Validation (80/20), balanceo mediante pesos de clase (`class_weight`), ajuste fino (*Fine-Tuning*) e inferencia.
+## Movimientos Artísticos Soportados
 
-## Instalación y Ejecución (Método Docker)
+* **Expresionismo Abstracto** (`Abstract_Expressionism`)
+* **Cubismo** (`Cubism`)
+* **Impresionismo** (`Impressionism`)
+* **Arte Pop** (`Pop_Art`)
+* **Realismo** (`Realism`)
+* **Ukiyo-e** (`Ukiyo_e`)
 
-Este proyecto está encapsulado con Docker para garantizar su ejecución en cualquier entorno sin problemas de dependencias, cumpliendo con los estándares de reproducibilidad.
+---
 
-### Requisitos previos
-* [Docker Desktop](https://www.docker.com/products/docker-desktop/) instalado y ejecutándose.
-* Git.
+## Resultados y Experimentación
 
-### Pasos para ejecutar
+El modelo final fue entrenado sobre un subconjunto filtrado de **WikiArt** (**12,274 imágenes**, partición 80/20 con `class_weight='balanced'` para compensar clases minoritarias).
 
-1. **Clonar el repositorio:**
-   Abre tu terminal y ejecuta:
-   ```bash
-   git clone https://github.com/AshCrow13/clasificador-arte-cnn.git
-   cd clasificador-arte-cnn
-   ```
+### Comparativa de Modelos (Validación: 2,452 imágenes)
 
-2. **Configuración del Modelo Pre-entrenado:**
-   * Si el archivo `.keras` (pesos del modelo) **NO** aparece en la lista de archivos (debido a limitaciones de tamaño de GitHub), descárgalo desde el enlace de Drive y colócalo en la carpeta raíz de este proyecto.
-   * Nombre esperado del archivo: `temp_resnet50_finetuned.keras`.
-   ```bash
-   https://drive.google.com/drive/folders/1sGTRPdyV3Zd_NfSsiPML_idFO7p0NP1J?usp=sharing
-   ```
+| Modelo | Etapa | Accuracy | Tiempo (s) |
+| :--- | :--- | :---: | :---: |
+| **`ResNet50V2` (Fine-Tuned)** | **2. Optimización** | **72.15%** | 5062.47 |
+| `Híbrido SVM (RBF)` + `ResNet50V2 FT` | 3. Híbrido | 70.60% | 87.42 |
+| `Híbrido RandomForest` + `ResNet50V2 FT` | 3. Híbrido | 69.62% | 37.63 |
+| `ResNet50V2` Base (Congelada) | 1. Selección | 66.27% | 5446.83 |
+| `MobileNetV2` Base (Congelada) | 1. Selección | 63.74% | 4083.92 |
+| `VGG16` Base (Congelada) | 1. Selección | 53.83% | 5417.27 |
 
-3. **Construir la imagen de Docker:**
-   En la terminal, dentro de la carpeta del proyecto:
-   ```bash
-   docker build -t clasificador-arte .
-   ```
+### Métricas por Estilo (`ResNet50V2 Fine-Tuned`)
 
-4. **Ejecutar el contenedor:**
-   ```bash
-   docker run -p 8888:8888 clasificador-arte
-   ```
+| Estilo | Precision | Recall | F1-Score | Soporte |
+| :--- | :---: | :---: | :---: | :---: |
+| `Abstract_Expressionism` | 0.73 | 0.67 | 0.70 | 500 |
+| `Cubism` | 0.78 | 0.77 | 0.77 | 440 |
+| `Impressionism` | 0.71 | 0.73 | 0.72 | 485 |
+| `Pop_Art` | 0.58 | 0.68 | 0.63 | 296 |
+| `Realism` | 0.70 | 0.70 | 0.70 | 498 |
+| `Ukiyo_e` | 0.82 | 0.79 | 0.80 | 233 |
 
-5. **Acceder al entorno:**
-   Una vez que el contenedor arranque, verás en la terminal un enlace similar a:
-   `http://127.0.0.1:8888/lab?token=...`
-   
-   Copia y pega ese enlace en tu navegador web. Se abrirá Jupyter Lab con todos los archivos del proyecto listos para usar.
+<p align="center">
+  <img src="assets/model_comparison.png" alt="Comparativa Final de Modelos" width="760"/>
+</p>
+
+<p align="center">
+  <img src="assets/training_curves_finetuned.png" alt="Curvas de Entrenamiento Fine-Tuning" width="760"/>
+</p>
+
+<p align="center">
+  <img src="assets/confusion_matrix_finetuned.png" alt="Matriz de Confusión Fine-Tuned" width="580"/>
+</p>
+
+> El detalle completo de la progresión experimental y las lecciones aprendidas se encuentra en [`notebooks/01_experimentos_y_analisis.ipynb`](notebooks/01_experimentos_y_analisis.ipynb).
+
+---
 
 ## Estructura del Repositorio
 
-### Archivos Principales (Solución Final)
-* **`tratamiento1.py`**: Script auxiliar para extraer y copiar desde WikiArt las 6 clases seleccionadas hacia `Dataset/dataset_proyecto_final/`.
-* **`01proyecto_trata_datos.ipynb`**: Definición de limpieza de imágenes corruptas y configuración inicial de generadores (80/20).
-* **`02data_generators.ipynb`**: Configuración de los generadores de datos (Train/Validation 80/20), visualización de muestras y mapeo de clases.
-* **`06Proyecto_Final_Ordenado.ipynb`**: **SCRIPT PRINCIPAL (FINAL)**. Compara `MobileNetV2`, `VGG16` y `ResNet50V2`, aplica *Fine-Tuning* al modelo ganador (`ResNet50V2`, alcanzando **72.15%** de precisión en validación) y lo contrasta con modelos híbridos (`SVM` y `RandomForest`).
-* **`07Script_inferencia.ipynb`**: Carga el modelo entrenado (`temp_resnet50_finetuned.keras`) y define `predecir_estilo()` y `predecir_carpeta()` para clasificar imágenes individuales o lotes completos.
+```text
+clasificador-arte-cnn/
+├── app/
+│   └── app.py                           # Interfaz web interactiva con Gradio + Grad-CAM
+├── assets/                              # Gráficas reales exportadas de la experimentación
+├── models/                              # Pesos .keras (ignorados en Git; descargar aparte)
+├── notebooks/
+│   ├── 01_experimentos_y_analisis.ipynb # Síntesis ordenada de resultados y métricas
+│   └── 02_demo_inferencia.ipynb         # Demo de inferencia y mapas Grad-CAM
+├── samples/                             # 23 obras de muestra organizadas en 6 estilos
+├── scripts/
+│   └── filter_wikiart.py                # Utilidad CLI para filtrar estilos desde WikiArt
+├── src/
+│   ├── config.py                        # Clases, constantes y resolución de rutas
+│   ├── data.py                          # Limpieza, split por artista y preprocesamiento
+│   ├── models.py                        # Factory de modelos, fine-tuning y carga HDF5/Keras
+│   ├── predict.py                       # ArtStylePredictor y CLI de inferencia
+│   ├── explain.py                       # Cálculo y superposición de Grad-CAM
+│   └── train.py                         # Pipeline de entrenamiento Nivel 3 (GPU)
+├── tests/
+│   └── test_core.py                     # Tests unitarios (config, preprocesamiento, split)
+├── Dockerfile
+├── .dockerignore
+├── .gitignore
+└── requirements.txt
+```
 
-### Archivos de Experimentación e Investigación (Historial)
-* **`03entrenamiento_modelo.ipynb`**: **Iteración inicial con Transfer Learning**. Entrenamiento de la cabeza clasificadora sobre `ResNet50V2` congelada con `class_weight` (~70% de precisión en validación).
-* **`04Proyecto_Final.ipynb`**: **Iteración con Fine-Tuning y Regularización**. Entrenamiento en dos etapas sobre `ResNet50V2` con `Dropout`, regularización `L2` y prueba exploratoria con `RandomForest`.
-* **`05Proyecto_Final_investigativo.ipynb`**: **Prototipo multi-arquitectura**. Experimento comparativo con `MobileNetV2`, `VGG16`, `ResNet50V2` y clasificadores híbridos que sirvió de base para la versión ordenada (`06`).
+---
 
-### Otros Archivos y Variables de Entorno
-* **`Dataset/dataset_proyecto_final/`**: 23 imágenes de muestra organizadas en las 6 subcarpetas de estilo para validar el flujo e inferencia sin descargar el dataset completo.
-* **`Dockerfile`**: Imagen fijada en `tensorflow/tensorflow:2.15.0-jupyter` (TensorFlow 2.15 / Keras 2) para asegurar compatibilidad con `ImageDataGenerator` y `.keras`.
-* **`requirements.txt`**: Dependencias del proyecto con versiones acotadas (incluyendo `opencv-python-headless`).
-* **Variables de entorno opcionales:** `DATASET_DIR`, `INFERENCE_DIR`, `MODEL_PATH` y `WIKIART_DIR` (por defecto usan rutas relativas al repositorio).
+## Inicio Rápido
 
-## Cómo probar el modelo (Inferencia)
+### 1. Clonar el repositorio y descargar los pesos del modelo
 
-1. Abre el entorno Jupyter a través del enlace generado por Docker.
-2. Abre el archivo `07Script_inferencia.ipynb`.
-3. Ejecuta las celdas de carga de librerías, configuración y carga del modelo.
-4. Utiliza `predecir_estilo()` con una imagen individual o `predecir_carpeta()` para analizar todas las muestras:
-   ```python
-   # Ejemplo de uso dentro del notebook
-   predecir_estilo('./Dataset/dataset_proyecto_final/Cubism/fernand-leger_chimneys-on-rooftops-1911.jpg')
-   ```
+```bash
+git clone https://github.com/AshCrow13/clasificador-arte-cnn.git
+cd clasificador-arte-cnn
+```
 
-## Tecnologías Utilizadas
-* **Lenguaje:** Python 3 (entorno Docker con imagen `tensorflow/tensorflow:2.15.0-jupyter`)
-* **Framework Deep Learning:** TensorFlow 2.15 / Keras 2
-* **Arquitectura Base:** ResNet50V2 (Transfer Learning + Fine-Tuning)
-* **Contenerización:** Docker
+Descarga el modelo preentrenado `temp_resnet50_finetuned.keras` y colócalo dentro de la carpeta `models/`:
+* Enlace actual en Google Drive: [Carpeta de pesos](https://drive.google.com/drive/folders/1sGTRPdyV3Zd_NfSsiPML_idFO7p0NP1J?usp=sharing) *(recomendado alojarlo también en GitHub Releases para descargas directas).*
+
+> **Compatibilidad HDF5 / Keras:** El modelo original fue guardado con TensorFlow 2.10 en formato binario HDF5 bajo extensión `.keras`. `src/models.py` detecta automáticamente la cabecera del archivo y lo carga de forma transparente en TensorFlow 2.15.
+
+---
+
+### 2. Ejecutar con Docker (Recomendado)
+
+```bash
+# Construir imagen
+docker build -t clasificador-arte .
+
+# Opción A: Iniciar Demo Web interactiva (Gradio + Grad-CAM)
+docker run -p 7860:7860 -v "$(pwd)/models:/tf/proyecto/models" clasificador-arte
+# Abrir en el navegador: http://127.0.0.1:7860
+
+# Opción B: Iniciar Jupyter Lab para revisar los notebooks
+docker run -p 8888:8888 -v "$(pwd)/models:/tf/proyecto/models" clasificador-arte \
+  jupyter lab --ip=0.0.0.0 --allow-root --no-browser
+```
+
+---
+
+### 3. Uso desde Línea de Comandos (CLI) o Python local
+
+```bash
+pip install -r requirements.txt
+
+# Iniciar app web Gradio
+python -m app.app
+
+# Predecir una obra y exportar mapa Grad-CAM
+python -m src.predict samples/Cubism/fernand-leger_chimneys-on-rooftops-1911.jpg --gradcam-out gradcam.png
+
+# Predecir lote de muestras
+python -m src.predict samples/ --limit 6
+
+# Ejecutar tests unitarios
+python -m unittest discover -s tests -v
+```
+
+Variables de entorno opcionales: `MODEL_PATH`, `DATASET_DIR`, `WIKIART_DIR`, `GRADIO_SERVER_PORT`.
+
+---
+
+## Pipeline Nivel 3 (Próximo Reentrenamiento en GPU)
+
+El código en `src/` ya incorpora las mejoras metodológicas identificadas tras la auditoría del proyecto académico para cuando se ejecute un nuevo ciclo de entrenamiento sobre el dataset completo:
+
+1. **Partición Train / Val / Test agrupada por artista** (`split_dataset_by_artist`) para evitar que distintas obras de un mismo pintor aparezcan en entrenamiento y evaluación.
+2. **Evaluación libre de Data Augmentation** (`create_data_generators`), aplicando transformaciones únicamente al conjunto de entrenamiento.
+3. **Preprocesamiento específico por arquitectura** (`preprocess_image_array` para `resnet50v2`, `mobilenetv2`, `vgg16` y `efficientnetv2b0`).
+4. **Congelado de `BatchNormalization` durante el Fine-Tuning** (`unfreeze_for_finetuning(..., freeze_batchnorm=True)`) y guardado automático de metadatos `.meta.json` junto al modelo.
+
+Cuando dispongas del dataset completo y GPU:
+
+```bash
+python -m src.train --dataset-dir /ruta/a/dataset_proyecto_final --backbone resnet50v2 --epochs-base 15 --epochs-ft 20
+```
+
+---
 
 ## Autor
-**Omar Ignacio Castro González** Universidad del Bío-Bío  
-Asignatura: Introducción a Machine Learning y Deep Learning
+
+**Omar Ignacio Castro González** — Universidad del Bío-Bío
