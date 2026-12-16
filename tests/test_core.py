@@ -1,10 +1,13 @@
 """Tests unitarios para configuración, preprocesamiento, partición por artista y carga de modelos."""
 
 import importlib.util
+import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
+import src.config as config_mod
 from src.config import CLASSES, MODELS_DIR, SAMPLES_DIR, resolve_model_path
 from src.data import extract_artist_from_filename
 from src.models import is_hdf5_file, load_model_metadata, save_model_metadata
@@ -27,6 +30,32 @@ class TestConfigAndMetadata(unittest.TestCase):
     def test_resolve_model_path_explicit_and_env(self):
         explicit = resolve_model_path("custom/model.keras")
         self.assertEqual(explicit, Path("custom/model.keras"))
+
+        with patch.dict(os.environ, {"MODEL_PATH": "env/custom_model.keras"}, clear=False):
+            self.assertEqual(resolve_model_path(), Path("env/custom_model.keras"))
+
+    def test_resolve_model_path_prefers_nivel3_candidates(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_models = Path(tmpdir) / "models"
+            tmp_root = Path(tmpdir) / "root"
+            tmp_models.mkdir()
+            tmp_root.mkdir()
+
+            legacy = tmp_models / "temp_resnet50_finetuned.keras"
+            best = tmp_models / "resnet50v2_nivel3_best.keras"
+            final = tmp_models / "resnet50v2_nivel3_final.keras"
+            legacy.write_bytes(b"legacy")
+
+            with patch.dict(os.environ, {}, clear=True), \
+                 patch.object(config_mod, "MODELS_DIR", tmp_models), \
+                 patch.object(config_mod, "ROOT_DIR", tmp_root):
+                self.assertEqual(resolve_model_path(), legacy)
+
+                best.write_bytes(b"best")
+                self.assertEqual(resolve_model_path(), best)
+
+                final.write_bytes(b"final")
+                self.assertEqual(resolve_model_path(), final)
 
     def test_extract_artist_from_filename(self):
         self.assertEqual(
@@ -59,7 +88,8 @@ class TestConfigAndMetadata(unittest.TestCase):
     def test_metadata_roundtrip_and_legacy_defaults(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             model_path = Path(tmpdir) / "modelo.keras"
-            defaults = load_model_metadata(model_path)
+            with self.assertWarns(UserWarning):
+                defaults = load_model_metadata(model_path)
             self.assertEqual(defaults["preprocess_mode"], "legacy_rescale")
             self.assertEqual(defaults["classes"], CLASSES)
 
@@ -121,6 +151,12 @@ class TestPreprocessingAndPredictor(unittest.TestCase):
         self.assertEqual(dummy.last_shape, (1, 224, 224, 3))
         self.assertEqual(result["style"], "Cubism")
         self.assertAlmostEqual(result["confidence"], 70.0, places=4)
+
+        if HAS_CV2:
+            gray_3d = np.zeros((128, 128, 1), dtype=np.uint8)
+            resized_rgb, batch = predictor.preprocess_rgb(gray_3d)
+            self.assertEqual(resized_rgb.shape, (224, 224, 3))
+            self.assertEqual(batch.shape, (1, 224, 224, 3))
 
     @unittest.skipUnless(HAS_CV2, "Requiere opencv-python")
     def test_overlay_gradcam_handles_rgb_rgba_gray(self):

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import warnings
 from pathlib import Path
 from typing import Any, Dict, Tuple
 
@@ -160,6 +161,12 @@ def load_model_metadata(model_path: str | Path) -> Dict[str, Any]:
     }
     meta_path = get_metadata_path(model_path)
     if not meta_path.is_file():
+        warnings.warn(
+            f"No se encontró archivo de metadatos '{meta_path}'; "
+            "usando fallback 'legacy_rescale'.",
+            UserWarning,
+            stacklevel=2,
+        )
         return defaults
 
     with meta_path.open("r", encoding="utf-8") as fh:

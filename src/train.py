@@ -17,7 +17,7 @@ from src.data import (
     create_data_generators,
     split_dataset_by_artist,
 )
-from src.models import build_model, save_model_metadata, unfreeze_for_finetuning
+from src.models import build_model, load_trained_model, save_model_metadata, unfreeze_for_finetuning
 
 
 def train_pipeline(
@@ -86,7 +86,7 @@ def train_pipeline(
         callbacks=callbacks_base,
         verbose=1,
     )
-    best_base_val_acc = float(max(hist_base.history["val_accuracy"]))
+    best_base_val_acc = float(max(hist_base.history.get("val_accuracy") or [0.0]))
 
     callbacks_ft = [
         ModelCheckpoint(
@@ -114,42 +114,49 @@ def train_pipeline(
         callbacks=callbacks_ft,
         verbose=1,
     )
-    best_ft_val_acc = float(max(hist_ft.history["val_accuracy"]))
+    best_ft_val_acc = float(max(hist_ft.history.get("val_accuracy") or [0.0]))
 
-    # Guardar modelo final con pesos restaurados de EarlyStopping / mejor checkpoint
+    # Guardar modelo final con pesos restaurados de EarlyStopping
     final_model_path = output_path / f"{backbone}_nivel3_final.keras"
     model.save(str(final_model_path))
 
-    # Evaluación final exclusiva en Test independiente
-    test_gen.reset()
-    y_prob = model.predict(test_gen, verbose=1)
-    y_pred = np.argmax(y_prob, axis=1)
-    y_true = np.asarray(test_gen.classes)
+    def evaluate_and_build_metadata(eval_model) -> Dict[str, Any]:
+        test_gen.reset()
+        y_prob = eval_model.predict(test_gen, verbose=1)
+        y_pred = np.argmax(y_prob, axis=1)
+        y_true = np.asarray(test_gen.classes)
 
-    test_acc = float(accuracy_score(y_true, y_pred))
-    report_dict = classification_report(
-        y_true, y_pred, target_names=CLASSES, output_dict=True, zero_division=0
-    )
-    cm = confusion_matrix(y_true, y_pred).tolist()
+        test_acc_val = float(accuracy_score(y_true, y_pred))
+        report_dict = classification_report(
+            y_true, y_pred, target_names=CLASSES, output_dict=True, zero_division=0
+        )
+        cm = confusion_matrix(y_true, y_pred).tolist()
+        return {
+            "classes": list(CLASSES),
+            "img_size": img_size,
+            "preprocess_mode": preprocess_mode,
+            "backbone": backbone,
+            "split_strategy": "artist_grouped_train_val_test",
+            "metrics": {
+                "best_base_val_accuracy": best_base_val_acc,
+                "best_finetuned_val_accuracy": best_ft_val_acc,
+                "test_accuracy": test_acc_val,
+                "classification_report": report_dict,
+                "confusion_matrix": cm,
+            },
+        }
 
-    metadata = {
-        "classes": list(CLASSES),
-        "img_size": img_size,
-        "preprocess_mode": preprocess_mode,
-        "backbone": backbone,
-        "split_strategy": "artist_grouped_train_val_test",
-        "metrics": {
-            "best_base_val_accuracy": best_base_val_acc,
-            "best_finetuned_val_accuracy": best_ft_val_acc,
-            "test_accuracy": test_acc,
-            "classification_report": report_dict,
-            "confusion_matrix": cm,
-        },
-    }
+    # Evaluación y metadatos del modelo final guardado
+    metadata = evaluate_and_build_metadata(model)
     save_model_metadata(final_model_path, metadata)
-    if checkpoint_path.exists():
-        save_model_metadata(checkpoint_path, metadata)
 
+    # Si existe checkpoint por val_accuracy, evaluarlo de forma independiente para su .meta.json
+    if checkpoint_path.exists():
+        best_model = load_trained_model(checkpoint_path)
+        best_metadata = evaluate_and_build_metadata(best_model)
+        save_model_metadata(checkpoint_path, best_metadata)
+
+    test_acc = metadata["metrics"]["test_accuracy"]
     print(f"\nTest Accuracy (conjunto aislado): {test_acc:.2%}")
     print(f"Modelo y metadatos guardados en: {final_model_path}")
     return metadata

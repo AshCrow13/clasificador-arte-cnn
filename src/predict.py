@@ -53,6 +53,8 @@ class ArtStylePredictor:
 
         if img_rgb.ndim == 2:
             img_rgb = cv2.cvtColor(img_rgb, cv2.COLOR_GRAY2RGB)
+        elif img_rgb.ndim == 3 and img_rgb.shape[2] == 1:
+            img_rgb = cv2.cvtColor(img_rgb, cv2.COLOR_GRAY2RGB)
         elif img_rgb.ndim == 3 and img_rgb.shape[2] == 4:
             img_rgb = cv2.cvtColor(img_rgb, cv2.COLOR_RGBA2RGB)
 
@@ -149,7 +151,10 @@ def predecir_estilo(
         import cv2
         import matplotlib.pyplot as plt
 
-        img_rgb = cv2.cvtColor(cv2.imread(str(ruta_imagen)), cv2.COLOR_BGR2RGB)
+        img_bgr = cv2.imread(str(ruta_imagen))
+        if img_bgr is None:
+            raise FileNotFoundError(f"No se pudo leer la imagen: {ruta_imagen}")
+        img_rgb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
         plt.figure(figsize=(7, 5))
         plt.imshow(img_rgb)
         plt.axis("off")
@@ -227,7 +232,10 @@ def main() -> None:
         import cv2
         from src.explain import explain_image
 
-        img_rgb = cv2.cvtColor(cv2.imread(str(target_path)), cv2.COLOR_BGR2RGB)
+        img_bgr = cv2.imread(str(target_path))
+        if img_bgr is None:
+            raise FileNotFoundError(f"No se pudo leer la imagen: {target_path}")
+        img_rgb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
         _, _, overlay_rgb = explain_image(predictor, img_rgb)
         out_path = Path(args.gradcam_out)
         out_path.parent.mkdir(parents=True, exist_ok=True)

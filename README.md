@@ -102,8 +102,8 @@ git clone https://github.com/AshCrow13/clasificador-arte-cnn.git
 cd clasificador-arte-cnn
 ```
 
-Descarga el modelo preentrenado `temp_resnet50_finetuned.keras` y colócalo dentro de la carpeta `models/`:
-* Enlace actual en Google Drive: [Carpeta de pesos](https://drive.google.com/drive/folders/1sGTRPdyV3Zd_NfSsiPML_idFO7p0NP1J?usp=sharing) *(recomendado alojarlo también en GitHub Releases para descargas directas).*
+Descarga los pesos del modelo desde [GitHub Releases](https://github.com/AshCrow13/clasificador-arte-cnn/releases/latest) y colócalos dentro de la carpeta `models/` (o configura `MODEL_URL` para descarga automática en `models/` al iniciar).
+* Para modelos **Nivel 3** (`resnet50v2_nivel3_final.keras` o `resnet50v2_nivel3_best.keras`), distribuye y conserva juntos el archivo `.keras` y su archivo de metadatos `.meta.json` (por ejemplo, `resnet50v2_nivel3_final.keras.meta.json`; también puedes usar `MODEL_META_URL` o `{MODEL_URL}.meta.json`).
 
 > **Compatibilidad HDF5 / Keras:** El modelo original fue guardado con TensorFlow 2.10 en formato binario HDF5 bajo extensión `.keras`. `src/models.py` detecta automáticamente la cabecera del archivo y lo carga de forma transparente en TensorFlow 2.15.
 
