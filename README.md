@@ -1,5 +1,7 @@
 # Clasificador de Estilos Artísticos con CNN & Grad-CAM
 
+**Idioma / Language:** **Español** | [English](README.en.md)
+
 ![Python](https://img.shields.io/badge/Python-3.10%2B-blue)
 ![TensorFlow](https://img.shields.io/badge/TensorFlow-2.15%20%2F%20Keras%202-FF6F00)
 ![Gradio](https://img.shields.io/badge/Demo-Gradio-orange)
